@@ -1,132 +1,187 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Products App
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A small REST API for a clothing catalog, built with [NestJS](https://nestjs.com) 12 and TypeScript (ESM). It exposes CRUD routes for products plus filtering by category, stock status and price range.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Products live in memory: the app starts with 10 seeded items and any created product is discarded on restart.
 
-## Description
+## Requirements
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- Node.js 20 or newer
+- [bun](https://bun.sh) (a `bun.lock` is committed; `npm` works too)
 
-## Project setup
+## Getting started
 
 ```bash
-$ bun install
+bun install          # install dependencies
+cp .env.example .env # local environment (PowerShell: Copy-Item .env.example .env)
+bun run start:dev    # watch mode, restarts on file changes
+bun run start        # compile and run once
+bun run build        # compile to dist/
+bun run start:prod   # run the compiled build
 ```
 
-## Compile and run the project
+Other scripts: `bun run lint` (oxlint), `bun run format` (Prettier).
+
+## Environment variables
+
+Configuration is read from `.env` at startup, loaded by [`@nestjs/config`](https://docs.nestjs.com/application/configuration.md). The file is gitignored, so each checkout creates its own from the committed template:
 
 ```bash
-# development
-$ bun run start
-
-# watch mode
-$ bun run start:dev
-
-# production mode
-$ bun run start:prod
+cp .env.example .env              # bash
+Copy-Item .env.example .env       # PowerShell
 ```
 
-## Run tests
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `3000` | Port the HTTP server listens on |
+
+The server listens on `http://localhost:3000` by default. Values already set in the environment win over `.env`, so a one-off port change needs no edit:
 
 ```bash
-# unit tests
-$ bun run test
-
-# e2e tests
-$ bun run test:e2e
-
-# test coverage
-$ bun run test:cov
+$env:PORT=4000; bun run start        # PowerShell
+PORT=4000 bun run start              # bash
 ```
 
-## Deployment
+## API reference
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+All routes are relative to the base URL. Request and response bodies are JSON.
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+| Method | Route | Success | Description |
+| --- | --- | --- | --- |
+| `GET` | `/products` | `200` | List products, optionally filtered by query params |
+| `GET` | `/products/category/:category` | `200` | Products in a category (`[]` when the category is unknown) |
+| `GET` | `/products/:id` | `200` | One product, `404` when the id does not exist |
+| `POST` | `/products` | `201` | Create a product |
+| `PATCH` | `/products/:id` | `200` | Partially update a product |
+| `DELETE` | `/products/:id` | `204` | Delete a product (no response body) |
+
+### `GET /products` filters
+
+Every filter is optional and they combine with AND. Query values arrive as strings and are converted by pipes, so a malformed value answers `400`.
+
+| Param | Type | Example | Notes |
+| --- | --- | --- | --- |
+| `category` | string | `?category=Hoodies` | Case-insensitive exact match; surrounding spaces ignored. One of the seeded categories is `T-Shirts`, `Hoodies`, `Bottoms`, `Outerwear`. |
+| `inStock` | boolean | `?inStock=true` | `true`/`false` (also `1`/`0`). Any other value is a `400`. |
+| `minPrice` | number | `?minPrice=20` | Inclusive lower bound. Non-numeric values are a `400`. |
+| `maxPrice` | number | `?maxPrice=80` | Inclusive upper bound. `minPrice > maxPrice` is a `400`. |
 
 ```bash
-$ bun install -g @nestjs/mau
-$ mau deploy
+curl "http://localhost:3000/products?category=bottoms&inStock=true&minPrice=50&maxPrice=60"
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+```json
+[
+  {
+    "id": "6",
+    "name": "Slim Fit Chino Pants",
+    "description": "Stretch cotton twill chinos tailored for a clean modern fit.",
+    "price": 59,
+    "category": "Bottoms",
+    "sizes": ["30", "32", "34", "36"],
+    "colors": ["Khaki", "Navy", "Olive"],
+    "inStock": true
+  }
+]
+```
 
-## Observability
+### Create a product
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+`POST /products` expects these fields:
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `name` | string | yes | |
+| `description` | string | yes | |
+| `price` | number | yes | |
+| `category` | string | yes | Free text, not restricted to the seeded categories |
+| `sizes` | string[] | yes | |
+| `colors` | string[] | yes | |
+| `inStock` | boolean | no | Defaults to `true` |
 
 ```bash
-$ npx @nestjs/observe link
+curl -X POST http://localhost:3000/products \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Merino Crew Neck Sweater",
+    "description": "Lightweight merino wool sweater for cooler days.",
+    "price": 89.5,
+    "category": "Knitwear",
+    "sizes": ["S", "M", "L"],
+    "colors": ["Oatmeal", "Charcoal"],
+    "inStock": true
+  }'
 ```
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+The response is the stored product, with a generated UUID as `id`.
 
-Or do it by hand:
+### Update a product
+
+`PATCH /products/:id` takes any subset of the create fields and returns the merged product. Omitted fields keep their current value.
 
 ```bash
-$ bun install @nestjs/observe
+curl -X PATCH http://localhost:3000/products/1 \
+  -H "Content-Type: application/json" \
+  -d '{ "price": 19.99, "inStock": false }'
 ```
 
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
+### Delete a product
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+`DELETE /products/:id` removes the product and answers `204` with an empty body.
 
-## Resources
+## Data model
 
-Check out a few resources that may come in handy when working with NestJS:
+```ts
+interface Product {
+  id: string;          // seeded ids are "1"-"10", created ones are UUIDs
+  name: string;
+  description: string;
+  price: number;
+  category: string;
+  sizes: string[];
+  colors: string[];
+  inStock: boolean;
+}
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+## Errors
 
-## Support
+Errors use Nest's default body shape:
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+```json
+{ "statusCode": 404, "message": "Product with ID \"999\" not found", "error": "Not Found" }
+```
 
-## Stay in touch
+| Status | When |
+| --- | --- |
+| `400` | A query or path value could not be parsed (`inStock=yes`, `minPrice=cheap`), or `minPrice > maxPrice` |
+| `404` | No product matches the given id |
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+## Project structure
 
-## License
+```
+src/
+  main.ts                       bootstrap; listens on PORT (3000 by default)
+  app.module.ts                 root module; loads .env, imports ProductsModule
+  products/
+    products.module.ts          wires the controller and service
+    products.controller.ts      HTTP routes, query-param pipes, status codes
+    products.service.ts         in-memory store, filtering, CRUD rules
+    dto/create-product.dto.ts   product input shape
+    dto/update-product.dto.ts   create shape with every field optional
+    entities/product.entity.ts  Product interface
+docs/
+  Products App.postman_collection.json
+.env.example                    committed template for .env (gitignored)
+```
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+## Postman collection
+
+[docs/Products App.postman_collection.json](<docs/Products App.postman_collection.json>) contains every route, the full filter demo, and a `baseUrl` variable (default `http://localhost:3000`). Import it with *File → Import*.
+
+## Known limitations
+
+- **No persistence** — everything resets when the process restarts.
+- **Input validation is not enforced** — the DTOs carry `class-validator` decorators, but no `ValidationPipe` is registered, so invalid bodies (`price: -5`, missing `sizes`, extra fields) reach the service.
+- **No authentication, pagination or sorting**.
+- **No automated tests** in this project; the Postman collection is the way to exercise the API.
