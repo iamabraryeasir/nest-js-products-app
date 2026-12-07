@@ -1,8 +1,19 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
 import type { Product } from './entities/product.entity.js';
+
+export interface ProductFilters {
+  category?: string;
+  inStock?: boolean;
+  minPrice?: number;
+  maxPrice?: number;
+}
 
 @Injectable()
 export class ProductsService {
@@ -115,9 +126,29 @@ export class ProductsService {
     },
   ];
 
-  // Return all products
-  findAll(): Product[] {
-    return [...this.products];
+  // Return all products, optionally narrowed by the given filters
+  findAll(filters: ProductFilters = {}): Product[] {
+    const category = filters.category?.trim().toLowerCase() || undefined;
+    const { inStock, minPrice, maxPrice } = filters;
+
+    if (
+      minPrice !== undefined &&
+      maxPrice !== undefined &&
+      minPrice > maxPrice
+    ) {
+      throw new BadRequestException(
+        'minPrice must be less than or equal to maxPrice',
+      );
+    }
+
+    return this.products.filter(
+      (product) =>
+        (category === undefined ||
+          product.category.toLowerCase() === category) &&
+        (inStock === undefined || product.inStock === inStock) &&
+        (minPrice === undefined || product.price >= minPrice) &&
+        (maxPrice === undefined || product.price <= maxPrice),
+    );
   }
 
   // Get a specific product with ID
@@ -127,10 +158,7 @@ export class ProductsService {
 
   // Get products by category
   findByCategory(category: string): Product[] {
-    const normalized = category.trim().toLowerCase();
-    return this.products.filter(
-      (product) => product.category.toLowerCase() === normalized,
-    );
+    return this.findAll({ category });
   }
 
   // Creating new product
