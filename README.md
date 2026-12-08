@@ -2,25 +2,30 @@
 
 A small REST API for a clothing catalog, built with [NestJS](https://nestjs.com) 12 and TypeScript (ESM). It exposes CRUD routes for products plus filtering by category, stock status and price range.
 
-Products live in memory: the app starts with 10 seeded items and any created product is discarded on restart.
+Products are stored in a PostgreSQL database through [Prisma](https://www.prisma.io) 7: the 10 demo products come from a seed script, and anything you create stays there across restarts.
 
 ## Requirements
 
 - Node.js 20 or newer
-- [bun](https://bun.sh) (a `bun.lock` is committed; `npm` works too)
+- PostgreSQL (a Prisma Postgres database, or your own server)
+- npm (a `package-lock.json` is committed; `bun` works too)
 
 ## Getting started
 
 ```bash
-bun install          # install dependencies
-cp .env.example .env # local environment (PowerShell: Copy-Item .env.example .env)
-bun run start:dev    # watch mode, restarts on file changes
-bun run start        # compile and run once
-bun run build        # compile to dist/
-bun run start:prod   # run the compiled build
+npm install            # install dependencies (postinstall also runs `prisma generate`)
+cp .env.example .env   # then set DATABASE_URL (PowerShell: Copy-Item .env.example .env)
+
+npm run db:deploy      # apply the migrations (first run only)
+npm run db:seed        # insert the 10 demo products
+
+npm run start:dev      # watch mode, restarts on file changes
+npm run start          # compile and run once
+npm run build          # compile to dist/
+npm run start:prod     # run the compiled build
 ```
 
-Other scripts: `bun run lint` (oxlint), `bun run format` (Prettier).
+Other scripts: `npm run db:migrate` (`prisma migrate dev`), `npm run db:generate`, `npm run db:studio`, `npm run lint` (oxlint), `npm run format` (Prettier).
 
 ## Environment variables
 
@@ -34,6 +39,7 @@ Copy-Item .env.example .env       # PowerShell
 | Variable | Default | Description |
 | --- | --- | --- |
 | `PORT` | `3000` | Port the HTTP server listens on |
+| `DATABASE_URL` | — (required) | PostgreSQL connection Prisma uses (`postgres://…`, `sslmode=require` for Prisma Postgres) |
 
 The server listens on `http://localhost:3000` by default. Values already set in the environment win over `.env`, so a one-off port change needs no edit:
 
@@ -160,16 +166,25 @@ Errors use Nest's default body shape:
 ## Project structure
 
 ```
+prisma/
+  schema.prisma                 Product model, generator and datasource
+  migrations/                   SQL migrations (applied with db:deploy)
+  seed.ts                       the 10 demo products, upserted by id
+prisma7.config.ts               Prisma CLI config: schema, migrations, seed, DATABASE_URL
 src/
   main.ts                       bootstrap; listens on PORT (3000 by default)
   app.module.ts                 root module; loads .env, imports ProductsModule
+  prisma/
+    prisma.module.ts            exports PrismaService
+    prisma.service.ts           PrismaClient + pg driver adapter, connect/disconnect hooks
   products/
     products.module.ts          wires the controller and service
     products.controller.ts      HTTP routes, query-param pipes, status codes
-    products.service.ts         in-memory store, filtering, CRUD rules
+    products.service.ts         Prisma queries, filtering, 404 mapping
     dto/create-product.dto.ts   product input shape
     dto/update-product.dto.ts   create shape with every field optional
     entities/product.entity.ts  Product interface
+  generated/prisma/             generated Prisma client (gitignored)
 docs/
   Products App.postman_collection.json
 .env.example                    committed template for .env (gitignored)
@@ -181,7 +196,6 @@ docs/
 
 ## Known limitations
 
-- **No persistence** — everything resets when the process restarts.
 - **Input validation is not enforced** — the DTOs carry `class-validator` decorators, but no `ValidationPipe` is registered, so invalid bodies (`price: -5`, missing `sizes`, extra fields) reach the service.
 - **No authentication, pagination or sorting**.
 - **No automated tests** in this project; the Postman collection is the way to exercise the API.

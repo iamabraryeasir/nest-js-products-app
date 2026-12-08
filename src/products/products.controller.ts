@@ -60,7 +60,7 @@ export class ProductsController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id') id: string): void {
-    this.productsService.remove(id);
+  async remove(@Param('id') id: string): Promise<void> {
+    await this.productsService.remove(id);
   }
 }
