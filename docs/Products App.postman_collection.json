@@ -1,12 +1,188 @@
 {
   "info": {
-    "_postman_id": "8ca4a1ae-f484-4620-943b-72d4a833c500",
+    "_postman_id": "941166d3-fb1f-4aeb-ab98-efa68dddce4e",
     "name": "Products App",
-    "description": "REST API for the NestJS Products App.\n\nBase URL: `{{baseUrl}}` (default `http://localhost:3000`).\n\nProducts are stored in memory, so every restart of the server restores the 10 seeded products (ids `1`-`10`) and discards anything created afterwards.\n\nThe `productId` collection variable starts at `1`; the *Create product* request overwrites it with the new product's UUID, so run the requests top to bottom if you want *Update* and *Delete* to hit the product you just created.",
+    "description": "REST API for the NestJS Products App.\n\nBase URL: `{{baseUrl}}` (default `http://localhost:5000`, matching `PORT` in `.env`). Application routes are versioned under `/api/v1` (global prefix `api`, version `1`); Better Auth's own endpoints live at `/api/v1/auth`.\n\nProducts and auth data are stored in PostgreSQL through Prisma 7, so the 10 seeded products (ids `1`-`10`) and anything you create survive restarts.\n\nReading products is public. Creating, updating and deleting need an `admin` session: open **Auth**, run *Sign in (admin)* with the account created by `npm run auth:create-admin`, then run the **Products** requests. Postman reuses the session cookie. New sign-ups get the `customer` role and are refused with `403` on writes.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "40701677"
   },
   "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Sign up (customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Customer One\",\n  \"email\": \"customer.1@gmail.com\",\n  \"password\": \"abcd1234@#\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-up/email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "sign-up",
+                "email"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sign in (customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer.1@gmail.com\",\n  \"password\": \"abcd1234@#\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in/email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "sign-in",
+                "email"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get session",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/get-session",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "get-session"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get current user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-out",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "sign-out"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sign in (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"abraryeasir.ai@gmail.com\",\n  \"password\": \"abrar650@#\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in/email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "sign-in",
+                "email"
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Better Auth endpoints under `/api/v1/auth`, plus the Nest `/api/v1/me` wrapper. Run the folder top to bottom: a customer signs up, checks the session, signs out, then the admin signs in - leaving the cookie the **Products** writes need.\n\nPOST requests must include the `Origin` header, already set to `{{baseUrl}}` - Better Auth rejects state-changing requests without it.\n\nAdmins are created outside the collection with `npm run auth:create-admin`; the sign-in requests carry their own accounts - edit them to match yours, or move the credentials to a Postman environment."
+    },
     {
       "name": "Products",
       "item": [
@@ -16,11 +192,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/products?category=hoodies",
+              "raw": "{{baseUrl}}/api/v1/products?category=hoodies",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "api",
+                "v1",
                 "products"
               ],
               "query": [
@@ -55,11 +233,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/products/category/:category",
+              "raw": "{{baseUrl}}/api/v1/products/category/:category",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "api",
+                "v1",
                 "products",
                 "category",
                 ":category"
@@ -80,11 +260,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/products/:id",
+              "raw": "{{baseUrl}}/api/v1/products/:id",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "api",
+                "v1",
                 "products",
                 ":id"
               ],
@@ -124,11 +306,13 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/products",
+              "raw": "{{baseUrl}}/api/v1/products",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "api",
+                "v1",
                 "products"
               ]
             }
@@ -150,11 +334,13 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/products/:id",
+              "raw": "{{baseUrl}}/api/v1/products/:id",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "api",
+                "v1",
                 "products",
                 ":id"
               ],
@@ -174,11 +360,13 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/products/:id",
+              "raw": "{{baseUrl}}/api/v1/products/:id",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "api",
+                "v1",
                 "products",
                 ":id"
               ],
@@ -193,13 +381,13 @@
           "response": []
         }
       ],
-      "description": "CRUD routes under `/products`."
+      "description": "CRUD routes under `/api/v1/products`. Reads are public; POST, PATCH and DELETE require an `admin` session (sign in through the **Auth** folder first). A signed-in `customer` gets `403` on writes."
     }
   ],
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:3000"
+      "value": "http://localhost:5000"
     }
   ]
 }
